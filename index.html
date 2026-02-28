@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>黔桂山水 Cinematic Trip | 重庆北碚 → 深圳</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    :root {
+      --bg: #05070b;
+      --card: rgba(18, 22, 31, 0.55);
+      --line: #8fd3ff;
+      --line-glow: #60c1ff;
+      --text: #f4f8ff;
+      --sub: #b8c6dd;
+      --accent: #1e90ff;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+    body {
+      font-family: "SF Pro Display", "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif;
+      background: radial-gradient(circle at 20% 20%, #12203b 0%, #05070b 60%, #020308 100%);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    #app { position: relative; width: 100%; height: 100%; }
+    #map { width: 100%; height: 100%; filter: saturate(1.18) contrast(1.05); }
+
+    .top-bar {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 1200;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .glass {
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      background: linear-gradient(135deg, rgba(21, 27, 39, 0.72), rgba(10, 14, 22, 0.42));
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .title-card {
+      pointer-events: auto;
+      padding: 12px 16px;
+      max-width: 520px;
+    }
+
+    .title-card h1 {
+      margin: 0;
+      font-size: clamp(1rem, 2.2vw, 1.35rem);
+      font-weight: 640;
+      letter-spacing: 0.2px;
+    }
+
+    .title-card p {
+      margin: 6px 0 0;
+      color: var(--sub);
+      font-size: 0.86rem;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    button {
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      font-weight: 560;
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    button:hover { transform: translateY(-1px); background: rgba(255, 255, 255, 0.13); }
+
+    .intro {
+      position: absolute;
+      inset: 0;
+      z-index: 1300;
+      display: grid;
+      place-items: center;
+      background:
+        linear-gradient(180deg, rgba(0, 0, 0, 0.1), rgba(1, 2, 8, 0.92)),
+        url('https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=2000&q=80') center/cover no-repeat;
+      transition: opacity 0.9s ease, visibility 0.9s ease;
+    }
+
+    .intro.hide { opacity: 0; visibility: hidden; }
+
+    .intro-panel {
+      width: min(720px, 92vw);
+      padding: 28px;
+      text-align: left;
+      border-radius: 22px;
+      background: linear-gradient(145deg, rgba(5, 10, 20, 0.78), rgba(17, 26, 43, 0.5));
+      border: 1px solid rgba(255,255,255,0.2);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .intro-panel h2 {
+      margin: 0;
+      font-size: clamp(1.5rem, 5vw, 2.5rem);
+      line-height: 1.06;
+    }
+
+    .intro-panel p {
+      margin-top: 12px;
+      color: #d9e7ff;
+      font-size: clamp(0.9rem, 2.3vw, 1.02rem);
+      line-height: 1.6;
+    }
+
+    .intro-panel .start {
+      margin-top: 16px;
+      background: linear-gradient(135deg, #2aa5ff, #0071e3);
+      border-color: rgba(255,255,255,0.24);
+      padding: 12px 20px;
+      font-size: 0.92rem;
+    }
+
+    .intro-links {
+      margin-top: 14px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .intro-link {
+      display: inline-block;
+      text-decoration: none;
+      color: #e9f6ff;
+      font-size: 0.74rem;
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(174, 220, 255, 0.45);
+      background: rgba(24, 109, 178, 0.35);
+    }
+
+    .day-pill {
+      position: absolute;
+      left: 16px;
+      bottom: 132px;
+      z-index: 1200;
+      padding: 10px 13px;
+      font-size: 0.84rem;
+      color: #d8ebff;
+      pointer-events: none;
+    }
+
+    .day-switcher {
+      position: absolute;
+      right: 16px;
+      top: 108px;
+      z-index: 1230;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 112px;
+    }
+
+    .day-btn {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 9px 10px;
+      background: rgba(255, 255, 255, 0.06);
+      color: #dff0ff;
+      font-size: 0.8rem;
+      font-weight: 610;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .day-btn.active {
+      background: linear-gradient(135deg, rgba(40, 169, 255, 0.72), rgba(0, 113, 227, 0.62));
+      border-color: rgba(188, 230, 255, 0.78);
+      color: #f5fbff;
+    }
+
+    .info-card {
+      position: absolute;
+      right: 16px;
+      top: 252px;
+      width: min(320px, 88vw);
+      max-height: calc(100vh - 390px);
+      overflow: auto;
+      z-index: 1230;
+      padding: 14px;
+      color: #e7f4ff;
+      font-size: 0.8rem;
+      line-height: 1.45;
+    }
+
+    .info-card h3 {
+      margin: 0 0 8px;
+      font-size: 0.92rem;
+      font-weight: 650;
+    }
+
+    .info-line {
+      margin: 0 0 8px;
+      color: #c8d9f0;
+    }
+
+    .info-chip {
+      display: inline-block;
+      margin: 0 6px 6px 0;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(122, 201, 255, 0.18);
+      border: 1px solid rgba(184, 230, 255, 0.24);
+      color: #ddf3ff;
+      font-size: 0.73rem;
+    }
+
+    .info-list {
+      margin: 0;
+      padding-left: 16px;
+      color: #dbe9fb;
+    }
+
+    .dock-wrap {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 10px;
+      z-index: 1250;
+      display: flex;
+      justify-content: center;
+      padding: 0 12px;
+      pointer-events: none;
+    }
+
+    .dock {
+      pointer-events: auto;
+      width: min(1140px, 98vw);
+      padding: 10px;
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      border-radius: 20px;
+    }
+
+    .dock-item {
+      min-width: 168px;
+      height: 92px;
+      border-radius: 14px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.16);
+      cursor: pointer;
+      transition: transform .26s ease, box-shadow .26s ease, border-color .26s ease;
+      flex-shrink: 0;
+      background-size: cover;
+      background-position: center;
+    }
+
+    .dock-item::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(0,0,0,0.06), rgba(0,0,0,0.7));
+    }
+
+    .dock-item .meta {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      right: 8px;
+      z-index: 2;
+    }
+
+    .dock-item .meta strong {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 620;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dock-item .meta span {
+      font-size: 0.72rem;
+      color: #d5e2f5;
+      opacity: 0.95;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+
+    .dock-item:hover { transform: translateY(-7px) scale(1.03); box-shadow: 0 14px 28px rgba(0,0,0,0.32); }
+    .dock-item.active { border-color: #7fd0ff; box-shadow: 0 0 0 1px rgba(127,208,255,.6), 0 12px 30px rgba(16,106,173,.42); }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 14px;
+      background: rgba(10, 15, 24, 0.9);
+      color: #eaf4ff;
+      border: 1px solid rgba(255,255,255,0.14);
+      backdrop-filter: blur(8px);
+    }
+    .leaflet-popup-tip { background: rgba(10, 15, 24, 0.9); }
+
+    .pulse-marker {
+      width: 18px;
+      height: 18px;
+      background: radial-gradient(circle, #d9f4ff 0%, #6ac7ff 45%, #008cff 100%);
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.95);
+      box-shadow: 0 0 0 0 rgba(126, 208, 255, 0.88);
+      animation: pulse 1.6s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(126, 208, 255, 0.75); }
+      70% { box-shadow: 0 0 0 15px rgba(126, 208, 255, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(126, 208, 255, 0); }
+    }
+
+    @media (max-width: 840px) {
+      .top-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+      .title-card { max-width: 100%; }
+      .actions { justify-content: flex-end; }
+      .day-pill { bottom: 122px; }
+      .dock-item { min-width: 148px; height: 84px; }
+      .day-switcher {
+        right: 12px;
+        top: auto;
+        bottom: 215px;
+        width: auto;
+        flex-direction: row;
+      }
+      .day-btn { min-width: 78px; text-align: center; }
+      .info-card {
+        left: 12px;
+        right: 12px;
+        top: auto;
+        bottom: 310px;
+        width: auto;
+        max-height: 180px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .top-bar {
+        top: max(10px, env(safe-area-inset-top));
+        left: 10px;
+        right: 10px;
+      }
+      .title-card {
+        padding: 10px 12px;
+      }
+      .title-card h1 {
+        font-size: 0.94rem;
+      }
+      .title-card p {
+        font-size: 0.74rem;
+      }
+      .actions button {
+        min-height: 40px;
+        padding: 10px 12px;
+        font-size: 0.78rem;
+      }
+      .intro-panel {
+        width: 94vw;
+        padding: 20px 16px;
+      }
+      .intro-panel h2 {
+        font-size: 1.52rem;
+      }
+      .intro-panel p {
+        font-size: 0.85rem;
+        line-height: 1.52;
+      }
+      .intro-links {
+        gap: 6px;
+      }
+      .intro-link {
+        font-size: 0.7rem;
+        padding: 6px 8px;
+      }
+      .day-switcher {
+        left: 10px;
+        right: 10px;
+        bottom: 206px;
+        justify-content: space-between;
+        width: auto;
+        gap: 6px;
+      }
+      .day-btn {
+        min-height: 38px;
+        min-width: 0;
+        flex: 1;
+      }
+      .info-card {
+        left: 10px;
+        right: 10px;
+        bottom: 258px;
+        max-height: 150px;
+        padding: 10px 12px;
+      }
+      .day-pill {
+        left: 10px;
+        bottom: 110px;
+        font-size: 0.76rem;
+      }
+      .dock-wrap {
+        bottom: max(8px, env(safe-area-inset-bottom));
+        padding: 0 8px;
+      }
+      .dock {
+        padding: 8px;
+        gap: 8px;
+      }
+      .dock-item {
+        min-width: 132px;
+        height: 76px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="map"></div>
+
+    <div class="top-bar">
+      <div class="title-card glass">
+        <h1>重庆北碚 → 深圳 · 黔桂山水电影感路线</h1>
+        <p>3天 · 约1450km · 国道主线（G321/G323）· 地图轨迹动态回放</p>
+      </div>
+      <div class="actions">
+        <button id="replayBtn">回放轨迹</button>
+        <button id="shareBtn">分享路线</button>
+      </div>
+    </div>
+
+    <div class="day-pill glass" id="dayPill">Day 1 · 北碚 → 榕江</div>
+
+    <div class="day-switcher glass" id="daySwitcher">
+      <button class="day-btn active" data-day="1">Day 1</button>
+      <button class="day-btn" data-day="2">Day 2</button>
+      <button class="day-btn" data-day="3">Day 3</button>
+    </div>
+
+    <aside class="info-card glass" id="infoCard">
+      <h3 id="infoTitle">Day 1 · 北碚 → 榕江</h3>
+      <p class="info-line" id="infoMileage"></p>
+      <p class="info-line" id="infoWeather">天气加载中...</p>
+      <div id="infoFoods"></div>
+      <p class="info-line"><b>地点：</b></p>
+      <ul class="info-list" id="infoLocations"></ul>
+      <p class="info-line"><b>实用信息：</b><span id="infoTips"></span></p>
+    </aside>
+
+    <div class="dock-wrap">
+      <div class="dock glass" id="dock"></div>
+    </div>
+
+    <section class="intro" id="intro">
+      <div class="intro-panel">
+        <h2>黔东南与桂北<br/>一镜到底</h2>
+        <p>
+          沉浸式查看从重庆北碚到深圳的三天深度路线。<br/>
+          页面会自动播放路线动画，底部图片 Dock 仅用于地图聚焦。
+        </p>
+        <div class="intro-links">
+          <a class="intro-link map-link" href="#" data-lat="26.127" data-lng="106.577" data-name="摆榜梯田">摆榜梯田</a>
+          <a class="intro-link map-link" href="#" data-lat="25.826" data-lng="108.595" data-name="大利侗寨">大利侗寨</a>
+          <a class="intro-link map-link" href="#" data-lat="25.767" data-lng="110.154" data-name="龙胜梯田">龙胜梯田</a>
+          <a class="intro-link map-link" href="#" data-lat="24.761" data-lng="110.488" data-name="阳朔十里画廊">阳朔十里画廊</a>
+          <a class="intro-link map-link" href="#" data-lat="24.569" data-lng="110.543" data-name="思贡峡">思贡峡</a>
+        </div>
+        <button class="start" id="startJourney">立即进入</button>
+      </div>
+    </section>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script>
+    const route = [
+      { name: "重庆北碚", day: 1, lat: 29.827, lng: 106.437 },
+      { name: "遵义", day: 1, lat: 27.706, lng: 106.933 },
+      { name: "贵阳", day: 1, lat: 26.647, lng: 106.630 },
+      { name: "都匀", day: 1, lat: 26.264, lng: 107.518 },
+      { name: "榕江", day: 1, lat: 25.936, lng: 108.521 },
+      { name: "从江", day: 2, lat: 25.747, lng: 108.905 },
+      { name: "三江", day: 2, lat: 25.785, lng: 109.607 },
+      { name: "桂林", day: 2, lat: 25.274, lng: 110.290 },
+      { name: "阳朔", day: 2, lat: 24.778, lng: 110.496 },
+      { name: "荔浦", day: 2, lat: 24.495, lng: 110.395 },
+      { name: "贺州", day: 3, lat: 24.404, lng: 111.567 },
+      { name: "广州", day: 3, lat: 23.129, lng: 113.264 },
+      { name: "深圳", day: 3, lat: 22.543, lng: 114.058 }
+    ];
+
+    const dayPlans = {
+      1: {
+        title: "Day 1 · 北碚 → 榕江",
+        mileage: "约550km · 10-11小时",
+        foods: ["榕江卷粉", "侗家腌鱼", "榕江烧鱼"],
+        locations: ["重庆北碚", "遵义", "贵阳", "都匀", "榕江"],
+        tips: "清晨6-7点出发；都匀午餐；榕江前补满油。",
+        weatherPoint: { lat: 25.936, lng: 108.521 }
+      },
+      2: {
+        title: "Day 2 · 榕江 → 荔浦",
+        mileage: "约480km · 9-10小时",
+        foods: ["侗家糯米饭", "荔浦芋扣肉", "荔浦米饼"],
+        locations: ["榕江", "从江", "三江", "桂林", "阳朔", "荔浦"],
+        tips: "桂林-阳朔车流较大；尽量白天观景与停车。",
+        weatherPoint: { lat: 25.274, lng: 110.290 }
+      },
+      3: {
+        title: "Day 3 · 荔浦 → 深圳",
+        mileage: "约420km · 8-9小时",
+        foods: ["贺州牛肠酸", "信都三黄鸡", "深圳海鲜"],
+        locations: ["荔浦", "贺州", "怀集", "广州", "深圳"],
+        tips: "下午4点前通过广州段；珠三角留足拥堵缓冲。",
+        weatherPoint: { lat: 24.404, lng: 111.567 }
+      }
+    };
+
+    const highlights = [
+      {
+        name: "摆榜梯田",
+        city: "黔南惠水",
+        dayLabel: "Day 1",
+        lat: 26.127,
+        lng: 106.577,
+        image: "https://images.unsplash.com/photo-1524492514790-831f5b8f9eb8?auto=format&fit=crop&w=1200&q=80",
+        note: "万亩梯田与山野叠景，适合短停观景。"
+      },
+      {
+        name: "都柳江风光",
+        city: "三都-榕江段",
+        dayLabel: "Day 1",
+        lat: 25.998,
+        lng: 108.276,
+        image: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1200&q=80",
+        note: "沿线碧水青山，多个路肩可安全停车拍照。"
+      },
+      {
+        name: "大利侗寨",
+        city: "榕江栽麻镇",
+        dayLabel: "Day 2",
+        lat: 25.826,
+        lng: 108.595,
+        image: "https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1200&q=80",
+        note: "古道、风雨桥与侗寨聚落并存。"
+      },
+      {
+        name: "龙胜梯田",
+        city: "桂林龙胜",
+        dayLabel: "Day 2",
+        lat: 25.767,
+        lng: 110.154,
+        image: "https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=1200&q=80",
+        note: "国道沿线可远眺层层梯田。"
+      },
+      {
+        name: "漓江与象鼻山",
+        city: "桂林市区",
+        dayLabel: "Day 2",
+        lat: 25.273,
+        lng: 110.292,
+        image: "https://images.unsplash.com/photo-1518391846015-55a9cc003b25?auto=format&fit=crop&w=1200&q=80",
+        note: "城市段也能感受漓江山水轮廓。"
+      },
+      {
+        name: "阳朔十里画廊",
+        city: "阳朔",
+        dayLabel: "Day 2",
+        lat: 24.761,
+        lng: 110.488,
+        image: "https://images.unsplash.com/photo-1482192596544-9eb780fc7f66?auto=format&fit=crop&w=1200&q=80",
+        note: "喀斯特峰林与遇龙河沿线风景。"
+      },
+      {
+        name: "思贡峡",
+        city: "荔浦东昌镇",
+        dayLabel: "Day 3",
+        lat: 24.569,
+        lng: 110.543,
+        image: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80",
+        note: "临江观景台可免费远眺峡谷。"
+      },
+      {
+        name: "贺江风光",
+        city: "贺州段",
+        dayLabel: "Day 3",
+        lat: 24.292,
+        lng: 111.370,
+        image: "https://images.unsplash.com/photo-1454496522488-7a8e488e8606?auto=format&fit=crop&w=1200&q=80",
+        note: "江水与峰林同框，适合快节奏短停。"
+      }
+    ];
+
+    const dayPill = document.getElementById("dayPill");
+    const intro = document.getElementById("intro");
+    const map = L.map("map", {
+      zoomControl: false,
+      worldCopyJump: true,
+      attributionControl: true
+    });
+
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    const latlngs = route.map(p => [p.lat, p.lng]);
+    map.fitBounds(latlngs, { padding: [48, 48] });
+
+    const fullLine = L.polyline(latlngs, {
+      color: "#7ecfff",
+      weight: 4,
+      opacity: 0.35
+    }).addTo(map);
+
+    const daySegments = {
+      1: latlngs.slice(0, 5),
+      2: latlngs.slice(4, 10),
+      3: latlngs.slice(9, 13)
+    };
+
+    const dayLines = {
+      1: L.polyline(daySegments[1], { color: "#39b8ff", weight: 8, opacity: 0 }).addTo(map),
+      2: L.polyline(daySegments[2], { color: "#39b8ff", weight: 8, opacity: 0 }).addTo(map),
+      3: L.polyline(daySegments[3], { color: "#39b8ff", weight: 8, opacity: 0 }).addTo(map)
+    };
+
+    const animatedLine = L.polyline([], {
+      color: "#99ddff",
+      weight: 5,
+      opacity: 0.98,
+      lineCap: "round",
+      lineJoin: "round"
+    }).addTo(map);
+
+    const routeMarkers = route.map((p, idx) => {
+      const marker = L.circleMarker([p.lat, p.lng], {
+        radius: idx === 0 || idx === route.length - 1 ? 6 : 4,
+        color: "#d7eeff",
+        fillColor: idx === route.length - 1 ? "#1fafff" : "#78cfff",
+        fillOpacity: 0.9,
+        weight: 1.5
+      }).addTo(map);
+      marker.bindPopup(`<b>${p.name}</b><br/>Day ${p.day}`);
+      return marker;
+    });
+
+    const movingIcon = L.divIcon({
+      className: "",
+      html: '<div class="pulse-marker"></div>',
+      iconSize: [18, 18],
+      iconAnchor: [9, 9]
+    });
+    const movingMarker = L.marker(latlngs[0], { icon: movingIcon, zIndexOffset: 1000 }).addTo(map);
+
+    function interpolate(a, b, t) {
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    }
+
+    function buildTrackSamples(points, perSeg = 45) {
+      const samples = [];
+      for (let i = 0; i < points.length - 1; i++) {
+        for (let s = 0; s < perSeg; s++) {
+          samples.push(interpolate(points[i], points[i + 1], s / perSeg));
+        }
+      }
+      samples.push(points[points.length - 1]);
+      return samples;
+    }
+
+    const samples = buildTrackSamples(latlngs, 40);
+    let isAnimating = false;
+    let animationTimer = null;
+
+    function dayTextByLng(lng) {
+      if (lng < 109.0) return "Day 1 · 北碚 → 榕江";
+      if (lng < 111.0) return "Day 2 · 榕江 → 荔浦";
+      return "Day 3 · 荔浦 → 深圳";
+    }
+
+    function stopAnimation() {
+      if (animationTimer) {
+        clearInterval(animationTimer);
+        animationTimer = null;
+      }
+      isAnimating = false;
+    }
+
+    function animateRoute() {
+      if (isAnimating) return;
+      stopAnimation();
+      isAnimating = true;
+
+      animatedLine.setLatLngs([samples[0]]);
+      movingMarker.setLatLng(samples[0]);
+      map.flyTo(samples[0], 7, { duration: 1.2 });
+
+      let i = 1;
+      animationTimer = setInterval(() => {
+        if (i >= samples.length) {
+          stopAnimation();
+          isAnimating = false;
+          map.fitBounds(fullLine.getBounds(), { padding: [60, 60] });
+          return;
+        }
+
+        const pt = samples[i];
+        const prev = animatedLine.getLatLngs();
+        prev.push(pt);
+        animatedLine.setLatLngs(prev);
+        movingMarker.setLatLng(pt);
+
+        if (i % 24 === 0) {
+          map.panTo(pt, { animate: true, duration: 0.8 });
+        }
+
+        dayPill.textContent = dayTextByLng(pt[1]);
+        i++;
+      }, 40);
+    }
+
+    const dock = document.getElementById("dock");
+    const dockEls = [];
+    const daySwitcher = document.getElementById("daySwitcher");
+    const dayButtons = Array.from(daySwitcher.querySelectorAll(".day-btn"));
+
+    function openPreferredMap(lat, lng, name) {
+      const appleUrl = `https://maps.apple.com/?ll=${lat},${lng}&q=${encodeURIComponent(name)}`;
+      const amapUrl = `https://uri.amap.com/marker?position=${lng},${lat}&name=${encodeURIComponent(name)}&src=trip-site&coordinate=gaode`;
+      const appleWindow = window.open(appleUrl, "_blank", "noopener");
+      if (!appleWindow) {
+        window.open(amapUrl, "_blank", "noopener");
+      }
+    }
+
+    document.querySelectorAll(".map-link").forEach((link) => {
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        const lat = Number(link.dataset.lat);
+        const lng = Number(link.dataset.lng);
+        const name = link.dataset.name || "观景点";
+        openPreferredMap(lat, lng, name);
+      });
+    });
+
+    async function fetchDayWeather(dayId) {
+      const point = dayPlans[dayId].weatherPoint;
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${point.lat}&longitude=${point.lng}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("weather fetch failed");
+        const data = await res.json();
+        const now = data.current?.temperature_2m;
+        const max = data.daily?.temperature_2m_max?.[0];
+        const min = data.daily?.temperature_2m_min?.[0];
+        return `天气：当前 ${now ?? "-"}°C · 今日 ${min ?? "-"}~${max ?? "-"}°C`;
+      } catch (e) {
+        return "天气：暂无在线数据，建议出发前查看实时天气";
+      }
+    }
+
+    function updateInfoCard(dayId) {
+      const plan = dayPlans[dayId];
+      document.getElementById("infoTitle").textContent = plan.title;
+      document.getElementById("infoMileage").textContent = plan.mileage;
+      document.getElementById("infoTips").textContent = ` ${plan.tips}`;
+      document.getElementById("infoFoods").innerHTML = `<p class="info-line"><b>美食推荐：</b>${plan.foods.map(food => `<span class=\"info-chip\">${food}</span>`).join("")}</p>`;
+      document.getElementById("infoLocations").innerHTML = plan.locations.map(loc => `<li>${loc}</li>`).join("");
+      document.getElementById("infoWeather").textContent = "天气加载中...";
+      fetchDayWeather(dayId).then((text) => {
+        document.getElementById("infoWeather").textContent = text;
+      });
+    }
+
+    function focusDay(dayId) {
+      dayButtons.forEach((btn) => btn.classList.toggle("active", Number(btn.dataset.day) === dayId));
+      Object.keys(dayLines).forEach((key) => {
+        dayLines[key].setStyle({ opacity: Number(key) === dayId ? 0.78 : 0.02 });
+      });
+      map.fitBounds(dayLines[dayId].getBounds(), { padding: [80, 80] });
+      dayPill.textContent = dayPlans[dayId].title;
+      updateInfoCard(dayId);
+    }
+
+    const spotMarkers = [];
+
+    highlights.forEach((item, idx) => {
+      const el = document.createElement("article");
+      el.className = "dock-item";
+      el.style.backgroundImage = `url('${item.image}')`;
+      el.innerHTML = `
+        <div class="meta">
+          <strong>${item.name}</strong>
+          <span>${item.dayLabel} · ${item.city}</span>
+        </div>
+      `;
+
+      const marker = L.circleMarker([item.lat, item.lng], {
+        radius: 7,
+        color: "#ffffff",
+        weight: 2,
+        fillColor: "#67c6ff",
+        fillOpacity: 0.92
+      }).addTo(map).bindPopup(`<b>${item.name}</b><br/>${item.note}`);
+      spotMarkers.push(marker);
+
+      el.addEventListener("click", () => {
+        stopAnimation();
+        dockEls.forEach(node => node.classList.remove("active"));
+        el.classList.add("active");
+        spotMarkers.forEach((m) => m.setStyle({
+          color: "#ffffff",
+          fillColor: "#67c6ff",
+          radius: 7
+        }));
+        marker.setStyle({
+          color: "#ffe5b5",
+          fillColor: "#ff8c3a",
+          radius: 9
+        });
+        map.flyTo([item.lat, item.lng], 11, { duration: 1.2 });
+        marker.openPopup();
+        dayPill.textContent = `${item.dayLabel} · ${item.name}`;
+        const dayNum = Number(item.dayLabel.replace("Day ", ""));
+        focusDay(dayNum);
+      });
+
+      if (idx === 0) el.classList.add("active");
+      dockEls.push(el);
+      dock.appendChild(el);
+    });
+
+    document.getElementById("replayBtn").addEventListener("click", () => {
+      animatedLine.setLatLngs([]);
+      animateRoute();
+    });
+
+    dayButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        stopAnimation();
+        const dayId = Number(btn.dataset.day);
+        focusDay(dayId);
+      });
+    });
+
+    document.getElementById("startJourney").addEventListener("click", () => {
+      intro.classList.add("hide");
+      setTimeout(() => animateRoute(), 400);
+    });
+
+    document.getElementById("shareBtn").addEventListener("click", async () => {
+      const url = window.location.href;
+      const shareData = {
+        title: "黔桂山水电影感路线",
+        text: "重庆北碚到深圳 3 天国道深度路线（含动态轨迹地图）",
+        url
+      };
+
+      try {
+        if (navigator.share) {
+          await navigator.share(shareData);
+        } else {
+          await navigator.clipboard.writeText(url);
+          alert("链接已复制，可直接分享。");
+        }
+      } catch (e) {
+        console.log("share cancelled", e);
+      }
+    });
+
+    const defaultPopup = L.popup({ closeButton: false, autoClose: true, offset: [0, -8] })
+      .setLatLng([29.827, 106.437])
+      .setContent("<b>起点：重庆北碚</b><br/>页面已自动播放路线动画")
+      .openOn(map);
+
+    setTimeout(() => {
+      intro.classList.add("hide");
+      animateRoute();
+      focusDay(1);
+    }, 900);
+
+    window.addEventListener("resize", () => {
+      map.invalidateSize();
+    });
+  </script>
+</body>
+</html>
